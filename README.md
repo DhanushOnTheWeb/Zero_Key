@@ -2,9 +2,7 @@
 
 Zero-knowledge, client-side encrypted file vault supporting files and `.zip` archives up to **500 MiB each**.
 
-Comes with **two ready-to-use deployment modes** in the same repo:
-1. **Cloud (100% cardless, 24/7, free):** **Vercel + Neon Postgres + Backblaze B2 (10 GB free)** (`public/`, `api/`, `vercel.json`)
-2. **Local / VM (offline or self-hosted):** Single-file Python + SQLite3 (`filevault.py`)
+Hosted 24/7 with **Vercel + Neon Postgres + Backblaze B2 (10 GB free)** (`public/`, `api/`, `vercel.json`).
 
 ---
 
@@ -16,7 +14,6 @@ Comes with **two ready-to-use deployment modes** in the same repo:
 - **Optional Layer-2 protection** (alphanumeric + special symbol key) enforced server-side across vault unlock and file operations.
 - **30-day inactivity auto-purge** removes vaults (DB rows + encrypted chunks) not visited within 30 days.
 - **Tactical dark terminal / glassmorphism UI** with 15-second binary-rain unlock loader and typewriter welcome screen.
-- Includes optional standalone React + TypeScript component: `WelcomeScreen.tsx`.
 
 ---
 
@@ -64,18 +61,6 @@ Comes with **two ready-to-use deployment modes** in the same repo:
 3. Click **Deploy**!
 
 Once deployed, open your `https://your-project.vercel.app` link on **any phone or laptop**—24/7, even when your PC is shut down.
-
----
-
-## Local Mode (Offline / PC / VM)
-
-```bash
-python filevault.py
-```
-
-Open `http://127.0.0.1:8000` in Chrome or Edge.
-- Database: `vault_v3.db` (auto-created & migrated)
-- Encrypted chunks: `vault_blobs/` (auto-created)
 
 ---
 
