@@ -1,0 +1,1303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ZERO_KEY // Tactical Vault Console</title>
+  <style>
+    :root {
+      --bg: #020604;
+      --bg-elev: #050d09;
+      --panel: rgba(5, 14, 10, 0.90);
+      --panel-2: rgba(3, 10, 7, 0.92);
+      --surface: rgba(0, 255, 65, 0.035);
+      --surface-hover: rgba(0, 255, 65, 0.08);
+      --border: rgba(0, 255, 65, 0.20);
+      --border-strong: rgba(0, 255, 65, 0.55);
+      --green: #00ff41;
+      --neon: #00ff9d;
+      --cyan: #00e5ff;
+      --warn: #ffb020;
+      --danger: #ff3b5c;
+      --text: #d9ffe5;
+      --muted: #5d8a6f;
+      --dim: #365944;
+      --mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', Consolas, monospace;
+      --sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background-color: var(--bg);
+      background-image:
+        linear-gradient(rgba(0, 255, 65, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 255, 65, 0.035) 1px, transparent 1px),
+        radial-gradient(ellipse at 14% 12%, rgba(0, 255, 65, 0.12), transparent 44%),
+        radial-gradient(ellipse at 86% 88%, rgba(0, 229, 255, 0.08), transparent 46%);
+      background-size: 32px 32px, 32px 32px, 100% 100%, 100% 100%;
+      color: var(--text);
+      font-family: var(--mono);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* Subtle CRT scanline texture */
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.18),
+        rgba(0, 0, 0, 0.18) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      opacity: 0.36;
+      z-index: 60;
+    }
+
+    /* Custom hacker scrollbar */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.35); }
+    ::-webkit-scrollbar-thumb { background: rgba(0, 255, 65, 0.28); border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(0, 255, 65, 0.5); }
+
+    .hidden { display: none !important; }
+
+    /* Main tactical shell with corner brackets */
+    .shell {
+      width: 100%;
+      max-width: 500px;
+      background: var(--panel);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow:
+        0 20px 60px rgba(0, 0, 0, 0.75),
+        0 0 36px rgba(0, 255, 65, 0.08),
+        inset 0 1px 0 rgba(0, 255, 65, 0.12);
+      overflow: hidden;
+      position: relative;
+      z-index: 2;
+      transition: max-width 0.28s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+    .shell.wide { max-width: 1180px; }
+    .shell.drag-active {
+      border-color: var(--green);
+      box-shadow:
+        0 0 0 2px rgba(0, 255, 65, 0.35),
+        0 0 48px rgba(0, 255, 65, 0.28);
+    }
+
+    .corner {
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      pointer-events: none;
+      z-index: 5;
+      border-color: var(--green);
+      border-style: solid;
+      opacity: 0.75;
+    }
+    .corner.tl { top: 0; left: 0; border-width: 2px 0 0 2px; border-top-left-radius: 10px; }
+    .corner.tr { top: 0; right: 0; border-width: 2px 2px 0 0; border-top-right-radius: 10px; }
+    .corner.bl { bottom: 0; left: 0; border-width: 0 0 2px 2px; border-bottom-left-radius: 10px; }
+    .corner.br { bottom: 0; right: 0; border-width: 0 2px 2px 0; border-bottom-right-radius: 10px; }
+
+    /* Top HUD bar */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 18px;
+      background: rgba(0, 8, 4, 0.78);
+      border-bottom: 1px solid var(--border);
+      font-size: 0.72rem;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+    .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .topbar-right { display: flex; align-items: center; gap: 12px; }
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 10px var(--green);
+      animation: statusPulse 2s ease-in-out infinite;
+      flex-shrink: 0;
+    }
+    .pulse-dot.locked {
+      background: var(--warn);
+      box-shadow: 0 0 10px var(--warn);
+    }
+    @keyframes statusPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+    .topbar-title { color: var(--text); font-weight: 600; white-space: nowrap; }
+    .topbar-title span { color: var(--green); }
+    .clock { color: var(--neon); opacity: 0.85; }
+    .id-btn {
+      background: rgba(0, 255, 65, 0.07);
+      border: 1px solid var(--border);
+      color: var(--neon);
+      padding: 3px 9px;
+      border-radius: 4px;
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+    }
+    .id-btn:hover { border-color: var(--green); background: rgba(0, 255, 65, 0.14); }
+
+    /* Buttons */
+    button {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      font-weight: 600;
+      border-radius: 6px;
+      padding: 9px 14px;
+      cursor: pointer;
+      transition: 0.15s ease;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+    button:disabled { opacity: 0.42; cursor: not-allowed; transform: none; filter: none; }
+
+    .btn-primary {
+      background: var(--green);
+      color: #021206;
+      border: 1px solid var(--green);
+      box-shadow: 0 0 18px rgba(0, 255, 65, 0.30);
+    }
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+      box-shadow: 0 0 24px rgba(0, 255, 65, 0.45);
+    }
+
+    .btn-ghost {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-ghost:hover:not(:disabled) {
+      border-color: var(--border-strong);
+      background: var(--surface-hover);
+    }
+
+    .btn-cyan {
+      background: rgba(0, 229, 255, 0.10);
+      color: var(--cyan);
+      border: 1px solid rgba(0, 229, 255, 0.35);
+    }
+    .btn-cyan:hover:not(:disabled) { background: rgba(0, 229, 255, 0.20); border-color: var(--cyan); }
+
+    .btn-warn {
+      background: rgba(255, 176, 32, 0.10);
+      color: var(--warn);
+      border: 1px solid rgba(255, 176, 32, 0.38);
+    }
+    .btn-warn:hover:not(:disabled) { background: rgba(255, 176, 32, 0.20); }
+
+    .btn-danger {
+      background: rgba(255, 59, 92, 0.10);
+      color: #ff8298;
+      border: 1px solid rgba(255, 59, 92, 0.35);
+    }
+    .btn-danger:hover:not(:disabled) { background: rgba(255, 59, 92, 0.22); border-color: var(--danger); }
+
+    .btn-sm { padding: 6px 10px; font-size: 0.72rem; }
+
+    /* ---------- LOGIN VIEW ---------- */
+    .login-body { padding: 30px 28px 26px; }
+    .login-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 176, 32, 0.35);
+      background: rgba(255, 176, 32, 0.08);
+      color: var(--warn);
+      font-size: 0.68rem;
+      letter-spacing: 0.09em;
+      margin-bottom: 16px;
+    }
+    .brand {
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: var(--green);
+      text-shadow: 0 0 18px rgba(0, 255, 65, 0.40);
+      margin-bottom: 8px;
+    }
+    .brand span { color: var(--cyan); }
+    .sub {
+      color: var(--muted);
+      font-family: var(--sans);
+      font-size: 0.88rem;
+      line-height: 1.5;
+      margin-bottom: 24px;
+    }
+    .prompt-line {
+      font-size: 0.76rem;
+      color: var(--cyan);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .strength-label { font-size: 0.68rem; color: var(--muted); }
+    .input-wrap { display: flex; gap: 8px; margin-bottom: 8px; }
+
+    input[type="password"], input[type="text"], input[type="search"], select {
+      background: rgba(1, 7, 4, 0.92);
+      border: 1px solid var(--border);
+      color: var(--neon);
+      font-family: var(--mono);
+      font-size: 0.90rem;
+      padding: 11px 13px;
+      border-radius: 6px;
+      outline: none;
+      letter-spacing: 0.03em;
+      transition: 0.15s ease;
+    }
+    input[type="password"], input[type="text"] { flex: 1; min-width: 0; }
+    input::placeholder { color: var(--dim); }
+    input:focus, select:focus {
+      border-color: var(--green);
+      box-shadow: 0 0 14px rgba(0, 255, 65, 0.20);
+    }
+
+    .strength-track {
+      height: 4px;
+      width: 100%;
+      background: rgba(0, 255, 65, 0.09);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 18px;
+    }
+    .strength-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--danger);
+      transition: width 0.18s ease, background 0.18s ease;
+    }
+
+    .login-actions { display: flex; gap: 8px; }
+    .login-actions .btn-cyan { flex: 1; }
+    .login-actions .btn-primary { flex: 2; }
+
+    .err {
+      font-size: 0.76rem;
+      color: var(--danger);
+      min-height: 18px;
+      margin-top: 10px;
+    }
+
+    .login-specs {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px dashed rgba(0, 255, 65, 0.20);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      font-size: 0.66rem;
+      text-align: center;
+      color: var(--muted);
+    }
+    .login-specs div {
+      padding: 6px 4px;
+      border: 1px solid rgba(0, 255, 65, 0.12);
+      border-radius: 5px;
+      background: rgba(0, 255, 65, 0.025);
+    }
+    .login-specs strong { display: block; color: var(--neon); font-size: 0.72rem; margin-bottom: 2px; }
+
+    /* ---------- VAULT COMMAND CENTER ---------- */
+    .vault-grid {
+      display: grid;
+      grid-template-columns: 280px minmax(0, 1fr);
+      min-height: 540px;
+    }
+
+    /* Left sidebar */
+    .sidebar {
+      background: var(--panel-2);
+      border-right: 1px solid var(--border);
+      padding: 18px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .side-section-label {
+      font-size: 0.66rem;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .metric-card {
+      padding: 10px 10px 9px;
+      background: rgba(0, 255, 65, 0.03);
+      border: 1px solid rgba(0, 255, 65, 0.16);
+      border-radius: 6px;
+    }
+    .metric-label { font-size: 0.62rem; color: var(--muted); letter-spacing: 0.08em; }
+    .metric-val { font-size: 0.96rem; font-weight: 700; color: var(--green); margin-top: 4px; }
+    .metric-val.cyan { color: var(--cyan); }
+    .metric-val.warn { color: var(--warn); }
+
+    .nav-filters { display: flex; flex-direction: column; gap: 5px; }
+    .filter-btn {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 10px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--muted);
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      text-align: left;
+    }
+    .filter-btn:hover { color: var(--text); background: var(--surface); border-color: rgba(0, 255, 65, 0.18); }
+    .filter-btn.active {
+      color: var(--green);
+      background: rgba(0, 255, 65, 0.10);
+      border-color: rgba(0, 255, 65, 0.42);
+      box-shadow: inset 3px 0 0 var(--green);
+    }
+    .filter-count {
+      font-size: 0.68rem;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(0, 255, 65, 0.18);
+      color: var(--neon);
+    }
+    .filter-btn.has-warn .filter-count {
+      color: var(--warn);
+      border-color: rgba(255, 176, 32, 0.45);
+    }
+
+    .drop {
+      border: 1.5px dashed var(--border-strong);
+      border-radius: 8px;
+      padding: 18px 12px;
+      text-align: center;
+      cursor: pointer;
+      background: rgba(0, 255, 65, 0.028);
+      transition: 0.18s ease;
+    }
+    .drop:hover, .drop.drag {
+      background: rgba(0, 255, 65, 0.09);
+      border-color: var(--green);
+      box-shadow: inset 0 0 22px rgba(0, 255, 65, 0.14);
+    }
+    .drop-icon {
+      font-size: 1.35rem;
+      color: var(--green);
+      margin-bottom: 6px;
+      line-height: 1;
+      text-shadow: 0 0 12px rgba(0, 255, 65, 0.55);
+    }
+    .drop strong { display: block; color: var(--neon); font-size: 0.78rem; letter-spacing: 0.05em; }
+    .drop small { display: block; color: var(--muted); font-size: 0.66rem; margin-top: 5px; line-height: 1.4; }
+
+    .sidebar-foot {
+      margin-top: auto;
+      padding-top: 12px;
+      border-top: 1px dashed rgba(0, 255, 65, 0.18);
+      font-size: 0.65rem;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+    .sidebar-foot strong { color: var(--neon); }
+
+    /* Right payload deck */
+    .main-deck {
+      padding: 18px 20px 14px;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .deck-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .search-wrap {
+      flex: 1;
+      min-width: 190px;
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .search-prefix {
+      position: absolute;
+      left: 11px;
+      font-size: 0.76rem;
+      color: var(--green);
+      pointer-events: none;
+    }
+    .search-input {
+      width: 100%;
+      padding: 8px 12px 8px 28px !important;
+      font-size: 0.78rem !important;
+    }
+    .sort-select {
+      padding: 8px 10px;
+      font-size: 0.74rem;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    /* Chunked transfer progress card */
+    .transfer-box {
+      padding: 11px 14px;
+      margin-bottom: 12px;
+      border: 1px solid rgba(0, 229, 255, 0.45);
+      border-radius: 7px;
+      background: rgba(0, 24, 30, 0.85);
+      box-shadow: 0 0 18px rgba(0, 229, 255, 0.12);
+    }
+    .transfer-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .transfer-label {
+      font-size: 0.76rem;
+      color: var(--cyan);
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .transfer-bar {
+      width: 100%;
+      height: 7px;
+      background: rgba(0, 255, 65, 0.12);
+      border: 1px solid rgba(0, 255, 65, 0.30);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .transfer-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--cyan), var(--green));
+      box-shadow: 0 0 10px rgba(0, 255, 65, 0.65);
+      transition: width 0.08s linear;
+    }
+    .transfer-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.70rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    /* List header & items */
+    .list-head {
+      display: grid;
+      grid-template-columns: 54px minmax(0, 1fr) 100px auto;
+      gap: 12px;
+      padding: 0 14px 8px;
+      font-size: 0.64rem;
+      letter-spacing: 0.10em;
+      color: var(--dim);
+      border-bottom: 1px solid rgba(0, 255, 65, 0.14);
+      margin-bottom: 8px;
+    }
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      max-height: 390px;
+      min-height: 220px;
+      overflow-y: auto;
+      padding-right: 2px;
+      flex: 1;
+    }
+
+    .item {
+      display: grid;
+      grid-template-columns: 54px minmax(0, 1fr) 100px auto;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      background: rgba(1, 9, 5, 0.80);
+      border: 1px solid rgba(0, 255, 65, 0.16);
+      border-left: 3px solid var(--neon);
+      border-radius: 6px;
+      transition: 0.14s ease;
+    }
+    .item:hover {
+      background: rgba(0, 255, 65, 0.055);
+      border-color: rgba(0, 255, 65, 0.36);
+    }
+    .item.cat-ZIP { border-left-color: var(--cyan); }
+    .item.cat-IMG { border-left-color: var(--green); }
+    .item.cat-DOC { border-left-color: #7ee8c4; }
+    .item.staged {
+      border-color: rgba(255, 176, 32, 0.42);
+      border-left-color: var(--warn);
+      background: rgba(255, 176, 32, 0.035);
+    }
+
+    .ext-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 34px;
+      border-radius: 5px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      background: rgba(0, 255, 65, 0.08);
+      border: 1px solid rgba(0, 255, 65, 0.28);
+      color: var(--green);
+    }
+    .item.cat-ZIP .ext-badge {
+      background: rgba(0, 229, 255, 0.09);
+      border-color: rgba(0, 229, 255, 0.35);
+      color: var(--cyan);
+    }
+    .item.staged .ext-badge {
+      background: rgba(255, 176, 32, 0.10);
+      border-color: rgba(255, 176, 32, 0.45);
+      color: var(--warn);
+    }
+
+    .item-meta { min-width: 0; }
+    .item-name {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .item-sub {
+      font-size: 0.68rem;
+      color: var(--muted);
+      margin-top: 3px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .pill {
+      padding: 1px 6px;
+      border-radius: 3px;
+      font-size: 0.60rem;
+      letter-spacing: 0.06em;
+      border: 1px solid rgba(0, 255, 65, 0.25);
+      color: var(--neon);
+      background: rgba(0, 255, 65, 0.06);
+    }
+    .pill.warn {
+      color: var(--warn);
+      border-color: rgba(255, 176, 32, 0.45);
+      background: rgba(255, 176, 32, 0.10);
+    }
+    .item-size {
+      font-size: 0.78rem;
+      color: var(--neon);
+      font-weight: 600;
+      text-align: right;
+      white-space: nowrap;
+    }
+    .item-actions { display: flex; gap: 5px; justify-content: flex-end; }
+
+    /* Upgraded Empty State */
+    .empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      text-align: center;
+      padding: 40px 20px;
+      border: 1px dashed rgba(0, 255, 65, 0.20);
+      border-radius: 8px;
+      background: radial-gradient(circle, rgba(0, 255, 65, 0.045), transparent 68%);
+    }
+    .empty-title {
+      font-size: 0.90rem;
+      color: var(--green);
+      letter-spacing: 0.10em;
+    }
+    .empty-sub {
+      font-family: var(--sans);
+      font-size: 0.82rem;
+      color: var(--muted);
+      max-width: 380px;
+      line-height: 1.45;
+    }
+    .type-chips {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 5px;
+      margin-top: 4px;
+    }
+    .type-chip {
+      font-size: 0.62rem;
+      padding: 2px 7px;
+      border-radius: 3px;
+      border: 1px solid rgba(0, 255, 65, 0.20);
+      color: var(--muted);
+      background: rgba(0, 0, 0, 0.35);
+    }
+
+    /* Sticky bottom command bar */
+    .command-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 18px;
+      background: rgba(0, 8, 4, 0.82);
+      border-top: 1px solid var(--border);
+    }
+    .console-log {
+      font-size: 0.74rem;
+      color: var(--muted);
+      word-break: break-word;
+      flex: 1;
+      min-width: 200px;
+    }
+    .console-log.dirty { color: var(--warn); }
+    .console-log.ok { color: var(--green); }
+    .console-log.err { color: var(--danger); margin-top: 0; min-height: 0; }
+    .command-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .dirty-badge {
+      font-size: 0.66rem;
+      padding: 4px 8px;
+      border-radius: 4px;
+      border: 1px solid rgba(255, 176, 32, 0.45);
+      background: rgba(255, 176, 32, 0.10);
+      color: var(--warn);
+      letter-spacing: 0.06em;
+    }
+
+    /* Image preview modal */
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.88);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 120;
+    }
+    .modal-box {
+      background: #030a06;
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 14px;
+      max-width: 90vw;
+      max-height: 90vh;
+      text-align: center;
+      box-shadow: 0 0 36px rgba(0, 255, 65, 0.22);
+    }
+    .modal-box img { max-width: 82vw; max-height: 75vh; border-radius: 6px; }
+
+    /* Hacker binary rain unlock overlay (min 15s) */
+    .matrix-overlay {
+      position: fixed;
+      inset: 0;
+      background: #000000;
+      z-index: 200;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .matrix-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .matrix-hud {
+      position: relative;
+      z-index: 2;
+      font-family: var(--mono);
+      text-align: center;
+      padding: 20px 30px;
+      min-width: min(360px, 88vw);
+      background: rgba(0, 0, 0, 0.78);
+      border: 1px solid rgba(0, 255, 65, 0.45);
+      border-radius: 8px;
+      box-shadow: 0 0 32px rgba(0, 255, 65, 0.25);
+    }
+    .matrix-progress {
+      margin-top: 14px;
+      width: 100%;
+      height: 8px;
+      background: rgba(0, 255, 65, 0.12);
+      border: 1px solid rgba(0, 255, 65, 0.4);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .matrix-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #00cc33, #00ff41, #b8ffda);
+      box-shadow: 0 0 12px rgba(0, 255, 65, 0.85);
+    }
+    .matrix-meta {
+      margin-top: 8px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+      color: #00ff41;
+    }
+    .matrix-title {
+      color: #00ff41;
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-shadow: 0 0 12px rgba(0, 255, 65, 0.8);
+    }
+    .matrix-sub {
+      color: rgba(0, 255, 157, 0.75);
+      font-size: 0.74rem;
+      letter-spacing: 0.08em;
+      margin-top: 8px;
+    }
+    .matrix-cursor {
+      display: inline-block;
+      width: 8px;
+      height: 1em;
+      background: #00ff41;
+      vertical-align: -2px;
+      margin-left: 6px;
+      animation: matrixBlink 0.7s steps(1) infinite;
+    }
+    @keyframes matrixBlink { 50% { opacity: 0; } }
+
+    /* Hacker welcome popup modal (modern dark terminal / glassmorphism) */
+    .welcome-overlay {
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(circle at 22% 24%, rgba(0, 255, 65, 0.12), transparent 46%),
+        radial-gradient(circle at 78% 76%, rgba(0, 229, 255, 0.08), transparent 48%),
+        rgba(1, 5, 3, 0.86);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 180;
+    }
+    .welcome-box {
+      width: min(580px, 92vw);
+      background: rgba(4, 14, 9, 0.72);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(0, 255, 65, 0.48);
+      border-radius: 12px;
+      box-shadow:
+        0 24px 64px rgba(0, 0, 0, 0.78),
+        0 0 42px rgba(0, 255, 65, 0.18),
+        inset 0 1px 0 rgba(255, 255, 255, 0.07);
+      overflow: hidden;
+    }
+    .welcome-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 11px 16px;
+      background: rgba(0, 255, 65, 0.06);
+      border-bottom: 1px solid rgba(0, 255, 65, 0.24);
+      font-size: 0.72rem;
+      color: #00ff41;
+      letter-spacing: 0.08em;
+    }
+    .welcome-body { padding: 30px 28px 26px; text-align: left; }
+    .welcome-prompt { font-size: 0.8rem; color: rgba(0, 255, 157, 0.72); margin-bottom: 16px; }
+    .welcome-text {
+      font-size: 1.24rem;
+      line-height: 1.7;
+      color: #00ff41;
+      text-shadow: 0 0 14px rgba(0, 255, 65, 0.5);
+      min-height: 3.4em;
+      white-space: pre-line;
+      word-break: break-word;
+    }
+    .welcome-cursor {
+      display: inline-block;
+      width: 10px;
+      height: 22px;
+      background: #00ff41;
+      vertical-align: -4px;
+      margin-left: 4px;
+      box-shadow: 0 0 10px rgba(0, 255, 65, 0.85);
+      animation: matrixBlink 1.06s steps(1) infinite;
+    }
+    .welcome-foot {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-top: 24px;
+      padding-top: 16px;
+      border-top: 1px dashed rgba(0, 255, 65, 0.22);
+    }
+    .welcome-tag { font-size: 0.74rem; color: rgba(0, 255, 157, 0.72); letter-spacing: 0.06em; }
+    .btn-hacker {
+      background: #00ff41;
+      color: #021106;
+      border: 1px solid #00ff41;
+      box-shadow: 0 0 18px rgba(0, 255, 65, 0.35);
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+    }
+    .btn-hacker:hover:not(:disabled) { filter: brightness(1.1); transform: translateY(-1px); }
+
+    /* Optional Layer-2 security controls */
+    .sec-card {
+      padding: 10px;
+      border-radius: 6px;
+      border: 1px solid rgba(0, 229, 255, 0.22);
+      background: rgba(0, 229, 255, 0.03);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .sec-card.active {
+      border-color: rgba(0, 255, 65, 0.42);
+      background: rgba(0, 255, 65, 0.05);
+    }
+    .sec-note {
+      font-size: 0.65rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .sec-actions { display: flex; gap: 6px; }
+    .sec-actions button { flex: 1; }
+
+    /* Layer-2 modals (glassmorphism dark terminal) */
+    .l2-overlay {
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(0, 229, 255, 0.10), transparent 46%),
+        radial-gradient(circle at 80% 80%, rgba(0, 255, 65, 0.10), transparent 48%),
+        rgba(1, 5, 3, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 190;
+    }
+    .l2-box {
+      width: min(500px, 94vw);
+      background: rgba(4, 14, 9, 0.78);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(0, 229, 255, 0.45);
+      border-radius: 12px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78), 0 0 36px rgba(0, 229, 255, 0.14);
+      overflow: hidden;
+    }
+    .l2-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 15px;
+      background: rgba(0, 229, 255, 0.07);
+      border-bottom: 1px solid rgba(0, 229, 255, 0.25);
+      font-size: 0.72rem;
+      color: var(--cyan);
+      letter-spacing: 0.08em;
+    }
+    .l2-body { padding: 22px 22px 20px; display: flex; flex-direction: column; gap: 12px; }
+    .l2-desc { font-family: var(--sans); font-size: 0.83rem; color: var(--muted); line-height: 1.45; }
+    .l2-label { font-size: 0.70rem; color: var(--cyan); letter-spacing: 0.06em; margin-bottom: 5px; display: block; }
+    .l2-checks {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      font-size: 0.68rem;
+      padding: 10px;
+      border-radius: 6px;
+      border: 1px solid rgba(0, 255, 65, 0.16);
+      background: rgba(0, 0, 0, 0.35);
+    }
+    .l2-check { color: var(--muted); }
+    .l2-check.ok { color: var(--green); }
+    .l2-foot {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    /* Responsive collapse */
+    @media (max-width: 860px) {
+      .vault-grid { grid-template-columns: 1fr; }
+      .sidebar { border-right: none; border-bottom: 1px solid var(--border); }
+      .nav-filters { flex-direction: row; flex-wrap: wrap; }
+      .filter-btn { width: auto; flex: 1 1 120px; }
+      .list-head { display: none; }
+      .item { grid-template-columns: 48px minmax(0, 1fr); }
+      .item-size { grid-column: 1 / -1; text-align: left; }
+      .item-actions { grid-column: 1 / -1; justify-content: flex-start; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="shell" class="shell">
+    <span class="corner tl"></span>
+    <span class="corner tr"></span>
+    <span class="corner bl"></span>
+    <span class="corner br"></span>
+
+    <!-- TOP HUD BAR -->
+    <div class="topbar">
+      <div class="topbar-left">
+        <span id="hudDot" class="pulse-dot locked"></span>
+        <span class="topbar-title">ZERO_KEY // <span>CLOUD_DECK</span> v3</span>
+        <button id="copyIdBtn" type="button" class="id-btn hidden" title="Copy full Vault ID">ID: --------</button>
+      </div>
+      <div class="topbar-right">
+        <span id="clock" class="clock">--:--:--</span>
+        <button id="lockBtn" type="button" class="btn-ghost btn-sm hidden">[LOCK]</button>
+      </div>
+    </div>
+
+    <!-- LOGIN VIEW -->
+    <div id="loginView" class="login-body">
+      <div class="login-badge">● NODE_SEALED // AUTH_REQUIRED</div>
+      <div class="brand">ZERO_<span>KEY</span></div>
+      <p class="sub">Zero-knowledge encrypted vault with streaming 16 MB chunked AES-256-GCM. Store images, documents, and ZIP archives up to 5 GB each.</p>
+
+      <div class="prompt-line">
+        <span>$ auth --key &lt;passphrase&gt;</span>
+        <span id="strengthLabel" class="strength-label">ENTROPY: --</span>
+      </div>
+      <div class="input-wrap">
+        <input id="passInput" type="password" placeholder="Enter vault key (min 3 chars)..." autocomplete="off" />
+        <button id="toggleMaskBtn" type="button" class="btn-ghost">SHOW</button>
+      </div>
+      <div class="strength-track">
+        <div id="strengthFill" class="strength-fill"></div>
+      </div>
+
+      <div class="login-actions">
+        <button id="genKeyBtn" type="button" class="btn-cyan">GEN_KEY</button>
+        <button id="enterBtn" type="button" class="btn-primary">UNLOCK_VAULT()</button>
+      </div>
+      <div id="err" class="err"></div>
+
+      <div class="login-specs">
+        <div><strong>AES-256-GCM</strong>CLIENT-SIDE</div>
+        <div><strong>PBKDF2 600K</strong>KEY DERIVE</div>
+        <div><strong>5 GB MAX</strong>16 MB CHUNKS</div>
+      </div>
+    </div>
+
+    <!-- VAULT VIEW -->
+    <div id="vaultView" class="hidden">
+      <div class="vault-grid">
+        <!-- LEFT TACTICAL SIDEBAR -->
+        <aside class="sidebar">
+          <div>
+            <div class="side-section-label"><span>// TELEMETRY</span><span id="syncDotLabel" style="color:var(--green);">SYNCED</span></div>
+            <div class="metrics">
+              <div class="metric-card">
+                <div class="metric-label">OBJECTS</div>
+                <div id="countVal" class="metric-val">0</div>
+              </div>
+              <div class="metric-card">
+                <div class="metric-label">STORAGE</div>
+                <div id="sizeVal" class="metric-val cyan">0 B</div>
+              </div>
+              <div class="metric-card">
+                <div class="metric-label">REVISION</div>
+                <div id="verVal" class="metric-val">v1</div>
+              </div>
+              <div class="metric-card">
+                <div class="metric-label">STAGED</div>
+                <div id="stagedVal" class="metric-val">0</div>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="side-section-label"><span>// SECURITY (OPTIONAL)</span><span id="l2StateLabel" style="color:var(--muted);">L2: OFF</span></div>
+            <div id="secCard" class="sec-card">
+              <div id="secNote" class="sec-note">Add an optional 2nd key (letters + digits + symbol) required on unlock and file operations.</div>
+              <div id="secOffActions" class="sec-actions">
+                <button id="addL2Btn" type="button" class="btn-cyan btn-sm">+ ADD LAYER-2 KEY</button>
+              </div>
+              <div id="secOnActions" class="sec-actions hidden">
+                <button id="changeL2Btn" type="button" class="btn-ghost btn-sm">CHANGE</button>
+                <button id="removeL2Btn" type="button" class="btn-danger btn-sm">REMOVE</button>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="side-section-label"><span>// FILTERS</span></div>
+            <div id="filterNav" class="nav-filters">
+              <button type="button" class="filter-btn active" data-filter="ALL">
+                <span>ALL_PAYLOADS</span><span id="fcAll" class="filter-count">0</span>
+              </button>
+              <button type="button" class="filter-btn" data-filter="IMG">
+                <span>IMAGES</span><span id="fcImg" class="filter-count">0</span>
+              </button>
+              <button type="button" class="filter-btn" data-filter="ZIP">
+                <span>ARCHIVES (.ZIP)</span><span id="fcZip" class="filter-count">0</span>
+              </button>
+              <button type="button" class="filter-btn" data-filter="DOC">
+                <span>DOCUMENTS</span><span id="fcDoc" class="filter-count">0</span>
+              </button>
+              <button type="button" class="filter-btn" data-filter="STAGED">
+                <span>PENDING_SYNC</span><span id="fcStaged" class="filter-count">0</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="dropZone" class="drop">
+            <div class="drop-icon">[ + ]</div>
+            <strong>ADD / DROP FILES</strong>
+            <small>Up to 5 GB each · Direct encrypted upload to B2</small>
+            <input id="fileInput" type="file" multiple class="hidden"
+              accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.docx,.txt,.csv,.zip,application/zip,application/x-zip-compressed" />
+          </div>
+
+          <div class="sidebar-foot">
+            <div><strong>CIPHER:</strong> AES-256-GCM + AAD</div>
+            <div><strong>CLOUD:</strong> Neon Postgres + Backblaze B2</div>
+            <div><strong>AUTO-PURGE:</strong> 30 days inactive</div>
+            <div><strong>TIP:</strong> Drop files anywhere on deck</div>
+          </div>
+        </aside>
+
+        <!-- RIGHT PAYLOAD DECK -->
+        <main class="main-deck">
+          <div class="deck-toolbar">
+            <div class="search-wrap">
+              <span class="search-prefix">$</span>
+              <input id="searchInput" class="search-input" type="search" placeholder="grep filename..." autocomplete="off" />
+            </div>
+            <select id="sortSelect" class="sort-select" aria-label="Sort files">
+              <option value="recent">SORT: RECENT</option>
+              <option value="name">SORT: NAME A-Z</option>
+              <option value="size-desc">SORT: LARGEST</option>
+              <option value="size-asc">SORT: SMALLEST</option>
+            </select>
+            <button id="quickAddBtn" type="button" class="btn-cyan btn-sm">+ STAGE</button>
+          </div>
+
+          <div id="transferBox" class="transfer-box hidden">
+            <div class="transfer-top">
+              <span id="transferLabel" class="transfer-label">Encrypting...</span>
+              <button id="cancelTransferBtn" type="button" class="btn-danger btn-sm">CANCEL</button>
+            </div>
+            <div class="transfer-bar">
+              <div id="transferFill" class="transfer-fill"></div>
+            </div>
+            <div class="transfer-meta">
+              <span id="transferBytes">0 B / 0 B</span>
+              <span id="transferStats">0%</span>
+            </div>
+          </div>
+
+          <div id="listHead" class="list-head hidden">
+            <span>TYPE</span>
+            <span>PAYLOAD</span>
+            <span style="text-align:right;">SIZE</span>
+            <span style="text-align:right;">ACTIONS</span>
+          </div>
+
+          <div id="fileList" class="list"></div>
+        </main>
+      </div>
+
+      <!-- STICKY BOTTOM COMMAND BAR -->
+      <div class="command-bar">
+        <span id="status" class="console-log">&gt; Ready.</span>
+        <div class="command-actions">
+          <span id="dirtyBadge" class="dirty-badge hidden">UNSAVED</span>
+          <button id="discardBtn" type="button" class="btn-warn btn-sm hidden">DISCARD</button>
+          <button id="saveBtn" type="button" class="btn-cyan">SAVE</button>
+          <button id="saveExitBtn" type="button" class="btn-primary">SAVE &amp; EXIT</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- IMAGE PREVIEW MODAL -->
+  <div id="previewModal" class="modal hidden">
+    <div id="previewBox" class="modal-box">
+      <img id="previewImg" alt="Decrypted Preview" />
+      <div style="margin-top:10px;">
+        <button id="closePreviewBtn" type="button" class="btn-ghost">CLOSE_PREVIEW</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BINARY RAIN UNLOCK OVERLAY -->
+  <div id="matrixOverlay" class="matrix-overlay hidden" aria-live="polite">
+    <canvas id="matrixCanvas" class="matrix-canvas"></canvas>
+    <div class="matrix-hud">
+      <div class="matrix-title">UNLOCKING_VAULT<span class="matrix-cursor"></span></div>
+      <div id="matrixStatus" class="matrix-sub">DERIVING KEY // PBKDF2-SHA256</div>
+      <div class="matrix-progress">
+        <div id="matrixBar" class="matrix-progress-fill"></div>
+      </div>
+      <div class="matrix-meta">
+        <span id="matrixPct">0%</span>
+        <span id="matrixTimer">15s</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- HACKER WELCOME POPUP -->
+  <div id="welcomeModal" class="welcome-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="welcomeMsg">
+    <div id="welcomeBox" class="welcome-box">
+      <div class="welcome-bar">
+        <div class="dots">
+          <span class="dot r"></span>
+          <span class="dot y"></span>
+          <span class="dot g"></span>
+          <span style="margin-left:6px;">ACCESS_GRANTED // SESSION_INIT</span>
+        </div>
+        <span>ENC: AES-256-GCM</span>
+      </div>
+      <div class="welcome-body">
+        <div class="welcome-prompt">root@zero_key:~$ ./welcome.sh</div>
+        <div class="welcome-text">
+          <span id="welcomeMsg"></span><span class="welcome-cursor"></span>
+        </div>
+        <div class="welcome-foot">
+          <span id="welcomeSub" class="welcome-tag">&gt; session secured // ready.</span>
+          <button id="welcomeOkBtn" type="button" class="btn-hacker">[ ENTER_VAULT ]</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LAYER-2 UNLOCK GATE MODAL -->
+  <div id="l2UnlockModal" class="l2-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="l2UnlockTitle">
+    <div id="l2UnlockBox" class="l2-box">
+      <div class="l2-bar">
+        <span id="l2UnlockTitle">LAYER_2 // SECURITY_CHECK</span>
+        <span>REQUIRED</span>
+      </div>
+      <div class="l2-body">
+        <p class="l2-desc">This vault has optional Layer-2 protection enabled. Enter your alphanumeric + special symbol key to continue.</p>
+        <div>
+          <label class="l2-label" for="l2UnlockInput">$ verify --layer2-key</label>
+          <div class="input-wrap" style="margin-bottom:0;">
+            <input id="l2UnlockInput" type="password" placeholder="Enter Layer-2 key..." autocomplete="off" />
+            <button id="l2UnlockEyeBtn" type="button" class="btn-ghost btn-sm">SHOW</button>
+          </div>
+        </div>
+        <div id="l2UnlockErr" class="err" style="margin-top:0;"></div>
+        <div class="l2-foot">
+          <button id="l2UnlockCancelBtn" type="button" class="btn-ghost">CANCEL</button>
+          <button id="l2UnlockSubmitBtn" type="button" class="btn-primary">VERIFY_LAYER_2()</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LAYER-2 CONFIG MODAL (ENABLE / CHANGE / DISABLE) -->
+  <div id="l2ConfigModal" class="l2-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="l2ConfigTitle">
+    <div id="l2ConfigBox" class="l2-box">
+      <div class="l2-bar">
+        <span id="l2ConfigTitle">LAYER_2 // CONFIGURE</span>
+        <span>OPTIONAL</span>
+      </div>
+      <div class="l2-body">
+        <p id="l2ConfigDesc" class="l2-desc">Create an alphanumeric + special symbol second key for extra protection. Leave disabled if you only want your main key.</p>
+
+        <div id="l2CurrentWrap" class="hidden">
+          <label class="l2-label" for="l2CurrentInput">$ current --layer2-key</label>
+          <input id="l2CurrentInput" type="password" placeholder="Enter current Layer-2 key..." autocomplete="off" style="width:100%;" />
+        </div>
+
+        <div id="l2NewWrap" style="display:flex; flex-direction:column; gap:10px;">
+          <div>
+            <label class="l2-label" for="l2NewInput">$ new --layer2-key</label>
+            <div class="input-wrap" style="margin-bottom:0;">
+              <input id="l2NewInput" type="password" placeholder="e.g. Str0ng!Vault#9" autocomplete="off" />
+              <button id="l2NewEyeBtn" type="button" class="btn-ghost btn-sm">SHOW</button>
+              <button id="l2GenBtn" type="button" class="btn-cyan btn-sm">GEN</button>
+            </div>
+          </div>
+          <div>
+            <label class="l2-label" for="l2ConfirmInput">$ confirm --layer2-key</label>
+            <input id="l2ConfirmInput" type="password" placeholder="Re-enter Layer-2 key..." autocomplete="off" style="width:100%;" />
+          </div>
+          <div class="l2-checks">
+            <span id="chkLen" class="l2-check">[ ] 8+ characters</span>
+            <span id="chkAlpha" class="l2-check">[ ] letter (A-Z / a-z)</span>
+            <span id="chkNum" class="l2-check">[ ] digit (0-9)</span>
+            <span id="chkSym" class="l2-check">[ ] symbol (!@#$...)</span>
+            <span id="chkMatch" class="l2-check" style="grid-column:1 / -1;">[ ] keys match</span>
+          </div>
+        </div>
+
+        <div id="l2ConfigErr" class="err" style="margin-top:0;"></div>
+        <div class="l2-foot">
+          <button id="l2ConfigCancelBtn" type="button" class="btn-ghost">CANCEL</button>
+          <button id="l2ConfigSaveBtn" type="button" class="btn-primary">ENABLE_LAYER_2()</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script src="/app.js" defer></script>
+</body>
+</html>

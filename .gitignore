@@ -12,6 +12,12 @@ __pycache__/
 .venv/
 venv/
 .env
+.env.*
+!.env.example
+
+# Node / Vercel
+node_modules/
+.vercel/
 
 # OS / editor artifacts
 .DS_Store

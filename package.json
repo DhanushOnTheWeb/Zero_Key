@@ -1,0 +1,12 @@
+{
+  "name": "zero-key-vault",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "description": "ZERO_KEY v3 — Zero-knowledge encrypted file vault (Vercel + Neon Postgres + Backblaze B2)",
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.758.0",
+    "@aws-sdk/s3-request-presigner": "^3.758.0",
+    "@neondatabase/serverless": "^0.10.4"
+  }
+}
