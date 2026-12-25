@@ -1,0 +1,18 @@
+# Encrypted vault databases & binary chunks (NEVER commit!)
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+vault_blobs/
+
+# Python cache & environment
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db
