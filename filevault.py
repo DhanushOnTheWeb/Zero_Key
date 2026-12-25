@@ -25,9 +25,9 @@ PORT = 8000
 
 MAX_JSON_BYTES = 16 * 1024  # 16 KB cap for JSON API requests
 MAX_META_CT_BYTES = 8 * 1024  # 8 KB cap for encrypted metadata
-MAX_FILE_BYTES = 5 * 1024 * 1024 * 1024  # 5 GiB per file
+MAX_FILE_BYTES = 500 * 1024 * 1024  # 500 MiB per file
 CHUNK_SIZE = 16 * 1024 * 1024  # 16 MiB plaintext chunk size
-MAX_CHUNKS = math.ceil(MAX_FILE_BYTES / CHUNK_SIZE)  # 320 chunks for 5 GiB
+MAX_CHUNKS = math.ceil(MAX_FILE_BYTES / CHUNK_SIZE)  # 32 chunks for 500 MiB
 AES_GCM_IV_BYTES = 12
 AES_GCM_TAG_BYTES = 16
 MIN_ENC_CHUNK_BYTES = AES_GCM_IV_BYTES + AES_GCM_TAG_BYTES  # 28 bytes (0-byte file chunk)
@@ -1227,7 +1227,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <div id="loginView" class="login-body">
       <div class="login-badge">● NODE_SEALED // AUTH_REQUIRED</div>
       <div class="brand">ZERO_<span>KEY</span></div>
-      <p class="sub">Zero-knowledge encrypted vault with streaming 16 MB chunked AES-256-GCM. Store images, documents, and ZIP archives up to 5 GB each.</p>
+      <p class="sub">Zero-knowledge encrypted vault with streaming 16 MB chunked AES-256-GCM. Store images, documents, and ZIP archives up to 500 MB each.</p>
 
       <div class="prompt-line">
         <span>$ auth --key &lt;passphrase&gt;</span>
@@ -1250,7 +1250,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       <div class="login-specs">
         <div><strong>AES-256-GCM</strong>CLIENT-SIDE</div>
         <div><strong>PBKDF2 600K</strong>KEY DERIVE</div>
-        <div><strong>5 GB MAX</strong>16 MB CHUNKS</div>
+        <div><strong>500 MB MAX</strong>16 MB CHUNKS</div>
       </div>
     </div>
 
@@ -1319,7 +1319,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           <div id="dropZone" class="drop">
             <div class="drop-icon">[ + ]</div>
             <strong>ADD / DROP FILES</strong>
-            <small>Up to 5 GB each · Encrypted in 16 MB chunks on SAVE</small>
+            <small>Up to 500 MB each · Encrypted in 16 MB chunks on SAVE</small>
             <input id="fileInput" type="file" multiple class="hidden"
               accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.docx,.txt,.csv,.zip,application/zip,application/x-zip-compressed" />
           </div>
@@ -1529,7 +1529,7 @@ const DEFAULT_MIME = {
   zip: 'application/zip',
 };
 
-const MAX_FILE_BYTES = 5 * 1024 * 1024 * 1024; // 5 GiB per file
+const MAX_FILE_BYTES = 500 * 1024 * 1024; // 500 MiB per file
 const CHUNK_SIZE = 16 * 1024 * 1024; // 16 MiB plaintext chunks
 const MAX_PREVIEW_BYTES = 100 * 1024 * 1024; // 100 MiB inline image preview cap
 const STREAM_SAVE_THRESHOLD = 50 * 1024 * 1024; // use showSaveFilePicker above 50 MiB
@@ -2363,7 +2363,7 @@ function ingestFiles(fileList) {
       continue;
     }
     if (f.size > MAX_FILE_BYTES) {
-      skipped.push(`${f.name} (> 5 GB)`);
+      skipped.push(`${f.name} (> 500 MB)`);
       continue;
     }
 

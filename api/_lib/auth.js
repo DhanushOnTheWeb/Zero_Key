@@ -2,9 +2,9 @@ import crypto from 'node:crypto';
 import { ensureSchema, fromBytea, getSql } from './db.js';
 
 export const MAX_META_CT_BYTES = 8 * 1024;
-export const MAX_FILE_BYTES = 5 * 1024 * 1024 * 1024; // 5 GiB
+export const MAX_FILE_BYTES = 500 * 1024 * 1024; // 500 MiB
 export const CHUNK_SIZE = 16 * 1024 * 1024; // 16 MiB
-export const MAX_CHUNKS = Math.ceil(MAX_FILE_BYTES / CHUNK_SIZE); // 320
+export const MAX_CHUNKS = Math.ceil(MAX_FILE_BYTES / CHUNK_SIZE); // 32
 export const AES_GCM_IV_BYTES = 12;
 export const AES_GCM_TAG_BYTES = 16;
 export const MIN_ENC_CHUNK_BYTES = AES_GCM_IV_BYTES + AES_GCM_TAG_BYTES;

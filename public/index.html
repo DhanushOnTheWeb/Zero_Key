@@ -1017,7 +1017,7 @@
     <div id="loginView" class="login-body">
       <div class="login-badge">● NODE_SEALED // AUTH_REQUIRED</div>
       <div class="brand">ZERO_<span>KEY</span></div>
-      <p class="sub">Zero-knowledge encrypted vault with streaming 16 MB chunked AES-256-GCM. Store images, documents, and ZIP archives up to 5 GB each.</p>
+      <p class="sub">Zero-knowledge encrypted vault with streaming 16 MB chunked AES-256-GCM. Store images, documents, and ZIP archives up to 500 MB each.</p>
 
       <div class="prompt-line">
         <span>$ auth --key &lt;passphrase&gt;</span>
@@ -1040,7 +1040,7 @@
       <div class="login-specs">
         <div><strong>AES-256-GCM</strong>CLIENT-SIDE</div>
         <div><strong>PBKDF2 600K</strong>KEY DERIVE</div>
-        <div><strong>5 GB MAX</strong>16 MB CHUNKS</div>
+        <div><strong>500 MB MAX</strong>16 MB CHUNKS</div>
       </div>
     </div>
 
@@ -1109,7 +1109,7 @@
           <div id="dropZone" class="drop">
             <div class="drop-icon">[ + ]</div>
             <strong>ADD / DROP FILES</strong>
-            <small>Up to 5 GB each · Direct encrypted upload to B2</small>
+            <small>Up to 500 MB each · Direct encrypted upload to B2</small>
             <input id="fileInput" type="file" multiple class="hidden"
               accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.docx,.txt,.csv,.zip,application/zip,application/x-zip-compressed" />
           </div>

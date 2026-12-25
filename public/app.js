@@ -18,7 +18,7 @@ const DEFAULT_MIME = {
   zip: 'application/zip',
 };
 
-const MAX_FILE_BYTES = 5 * 1024 * 1024 * 1024; // 5 GiB per file
+const MAX_FILE_BYTES = 500 * 1024 * 1024; // 500 MiB per file
 const CHUNK_SIZE = 16 * 1024 * 1024; // 16 MiB plaintext chunks
 const MAX_PREVIEW_BYTES = 100 * 1024 * 1024; // 100 MiB inline image preview cap
 const STREAM_SAVE_THRESHOLD = 50 * 1024 * 1024; // use showSaveFilePicker above 50 MiB
@@ -852,7 +852,7 @@ function ingestFiles(fileList) {
       continue;
     }
     if (f.size > MAX_FILE_BYTES) {
-      skipped.push(`${f.name} (> 5 GB)`);
+      skipped.push(`${f.name} (> 500 MB)`);
       continue;
     }
 

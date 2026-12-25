@@ -1,6 +1,6 @@
 # ZERO_KEY // Encrypted File Vault (v3)
 
-Zero-knowledge, client-side encrypted file vault supporting files and `.zip` archives up to **5 GiB each**.
+Zero-knowledge, client-side encrypted file vault supporting files and `.zip` archives up to **500 MiB each**.
 
 Comes with **two ready-to-use deployment modes** in the same repo:
 1. **Cloud (100% cardless, 24/7, free):** **Vercel + Neon Postgres + Backblaze B2 (10 GB free)** (`public/`, `api/`, `vercel.json`)
@@ -12,7 +12,7 @@ Comes with **two ready-to-use deployment modes** in the same repo:
 
 - **Client-side AES-256-GCM encryption** for both file contents and metadata (filenames, MIME types, sizes, categories).
 - **Per-chunk authenticated encryption** with fresh random 12-byte IVs and AAD bound to `vaultId`, `fileId`, `chunkIndex`, and `isFinal`.
-- **Up to 5 GiB per file** using streaming 16 MiB chunks and direct-to-disk streaming downloads in Chrome/Edge (`showSaveFilePicker()`).
+- **Up to 500 MiB per file** using streaming 16 MiB chunks and direct-to-disk streaming downloads in Chrome/Edge (`showSaveFilePicker()`).
 - **Optional Layer-2 protection** (alphanumeric + special symbol key) enforced server-side across vault unlock and file operations.
 - **30-day inactivity auto-purge** removes vaults (DB rows + encrypted chunks) not visited within 30 days.
 - **Tactical dark terminal / glassmorphism UI** with 15-second binary-rain unlock loader and typewriter welcome screen.
